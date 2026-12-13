@@ -36,6 +36,23 @@ class TestWarehouseVisibility(TransactionCase):
             'location_dest_id': self.wh_b.lot_stock_id.id,
         })
 
+        self.product = self.env['product.product'].create({
+            'name': 'Flous Warehouse Visibility Product',
+            'is_storable': True,
+        })
+        self.env['stock.quant'].create([
+            {
+                'product_id': self.product.id,
+                'location_id': self.wh_a.lot_stock_id.id,
+                'quantity': 7.0,
+            },
+            {
+                'product_id': self.product.id,
+                'location_id': self.wh_b.lot_stock_id.id,
+                'quantity': 13.0,
+            },
+        ])
+
         self.user_a = self._new_user(
             'flous_wh_user_a', restricted=True, warehouse_ids=[self.wh_a.id])
         self.user_b = self._new_user(
@@ -92,6 +109,122 @@ class TestWarehouseVisibility(TransactionCase):
         locked = self._new_user('flous_wh_locked', restricted=True)
         found = self._visible_pickings(locked)
         self.assertFalse(found)
+        self.assertFalse(self.env['stock.warehouse'].with_user(locked).search(
+            [('id', 'in', (self.wh_a | self.wh_b).ids)]))
+        self.assertFalse(self.env['stock.quant'].with_user(locked).search(
+            [('product_id', '=', self.product.id)]))
+
+    def test_warehouse_choices_and_quant_totals_are_scoped(self):
+        """Warehouse filters and aggregate stock quantities must honor access."""
+        warehouses = self.env['stock.warehouse'].with_user(self.user_a).search(
+            [('id', 'in', (self.wh_a | self.wh_b).ids)])
+        self.assertEqual(warehouses, self.wh_a)
+
+        quants = self.env['stock.quant'].with_user(self.user_a).search(
+            [('product_id', '=', self.product.id)])
+        self.assertEqual(set(quants.location_id.warehouse_id.ids), {self.wh_a.id})
+        totals = self.env['stock.quant'].with_user(self.user_a)._read_group(
+            [('product_id', '=', self.product.id)], [], ['quantity:sum'])
+        self.assertEqual(totals[0][0], 7.0)
+
+    def test_stock_quantity_report_excludes_unassigned_warehouse(self):
+        """The stock report SQL view must not expose another warehouse's rows."""
+        report = self.env['report.stock.quantity'].with_user(self.user_a)
+        found = report.search([
+            ('product_id', '=', self.product.id),
+            ('warehouse_id', '=', self.wh_b.id),
+        ])
+        self.assertFalse(found)
+
+    def test_product_on_hand_total_uses_only_assigned_warehouse(self):
+        """Computed quantities used by the Stock list/footer are user-scoped."""
+        visible_product = self.product.with_user(self.user_a)
+        self.assertEqual(visible_product.qty_available, 7.0)
+
+    def test_hide_rule_restricts_search_panel_and_stock_aggregate(self):
+        """Hiding a warehouse filters its selector and removes its stock from totals."""
+        user = self._new_user('flous_wh_direct_hide')
+        self.wh_b.write({
+            'visibility_mode': 'hide',
+            'restricted_user_ids': [(6, 0, [user.id])],
+        })
+
+        warehouses = self.env['stock.warehouse'].with_user(user).search(
+            [('id', 'in', (self.wh_a | self.wh_b).ids)])
+        self.assertEqual(warehouses, self.wh_a)
+        self.assertEqual(
+            self.env['stock.quant'].with_user(user)._read_group(
+                [('product_id', '=', self.product.id)], [], ['quantity:sum'])[0][0],
+            7.0,
+        )
+        self.assertEqual(self.product.with_user(user).qty_available, 7.0)
+        current_warehouse_ids = {
+            row['id'] for row in
+            self.env['stock.warehouse'].with_user(user).get_current_warehouses()
+        }
+        self.assertIn(self.wh_a.id, current_warehouse_ids)
+        self.assertNotIn(self.wh_b.id, current_warehouse_ids)
+
+    def test_stock_report_total_value_excludes_hidden_warehouse(self):
+        """The sudo-computed Total Value column and footer honor warehouse access."""
+        user = self._new_user('flous_wh_value_user')
+        self.wh_b.write({
+            'visibility_mode': 'hide',
+            'restricted_user_ids': [(6, 0, [user.id])],
+        })
+        self._create_valuation_layer(self.wh_a, quantity=7.0, value=70.0)
+        self._create_valuation_layer(self.wh_b, quantity=13.0, value=260.0)
+
+        self.assertEqual(self.product.with_user(user).total_value, 70.0)
+        all_warehouse_value = self.product.with_user(
+            self.env.ref('base.user_admin')).total_value
+        self.assertGreater(all_warehouse_value, 70.0)
+        warehouse_value = self.product.with_user(
+            self.env.ref('base.user_admin')).with_context(
+                warehouse_id=self.wh_a.id,
+            ).total_value
+        self.assertEqual(warehouse_value, 70.0)
+        hidden_warehouse_value = self.product.with_user(user).with_context(
+            warehouse_id=self.wh_b.id,
+        ).total_value
+        self.assertEqual(hidden_warehouse_value, 0.0)
+
+    def _create_valuation_layer(self, warehouse, quantity, value):
+        move = self.env['stock.move'].create({
+            'name': 'Flous warehouse valuation test',
+            'product_id': self.product.id,
+            'product_uom_qty': quantity,
+            'product_uom': self.product.uom_id.id,
+            'location_id': self.env.ref('stock.stock_location_suppliers').id,
+            'location_dest_id': warehouse.lot_stock_id.id,
+            'state': 'done',
+            'company_id': warehouse.company_id.id,
+        })
+        return self.env['stock.valuation.layer'].create({
+            'company_id': warehouse.company_id.id,
+            'product_id': self.product.id,
+            'stock_move_id': move.id,
+            'quantity': quantity,
+            'value': value,
+            'remaining_qty': quantity,
+            'remaining_value': value,
+            'description': 'Flous warehouse valuation test',
+        })
+
+    def test_show_rule_is_allow_list_for_warehouse(self):
+        """Show-only mode exposes that warehouse to selected users alone."""
+        user = self._new_user('flous_wh_direct_show')
+        self.wh_a.write({
+            'visibility_mode': 'show',
+            'restricted_user_ids': [(6, 0, [self.user_a.id])],
+        })
+
+        visible_to_selected = self.env['stock.warehouse'].with_user(self.user_a).search(
+            [('id', '=', self.wh_a.id)])
+        hidden_from_other = self.env['stock.warehouse'].with_user(user).search(
+            [('id', '=', self.wh_a.id)])
+        self.assertEqual(visible_to_selected, self.wh_a)
+        self.assertFalse(hidden_from_other)
 
     def test_move_lines_hidden(self):
         """Move lines of another warehouse's picking are not readable."""

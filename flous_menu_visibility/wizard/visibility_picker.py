@@ -16,6 +16,7 @@ class FlousVisibilityPicker(models.TransientModel):
             ('menu', 'Menu'),
             ('button', 'Button'),
             ('journal', 'Journal'),
+            ('warehouse', 'Warehouse'),
             ('pos_config', 'Point of Sale'),
             ('record', 'Kanban Record'),
         ],
@@ -26,6 +27,7 @@ class FlousVisibilityPicker(models.TransientModel):
     field_id = fields.Many2one('ir.model.fields', readonly=True)
     menu_id = fields.Many2one('ir.ui.menu', readonly=True)
     journal_id = fields.Many2one('account.journal', readonly=True)
+    warehouse_id = fields.Many2one('stock.warehouse', readonly=True)
     pos_config_id = fields.Many2one('pos.config', readonly=True)
     record_id = fields.Integer(readonly=True)
     record_name = fields.Char(readonly=True)
@@ -101,6 +103,7 @@ class FlousVisibilityPicker(models.TransientModel):
         'target_type', 'model_id', 'field_id.field_description',
         'menu_id.complete_name',
         'journal_id.display_name',
+        'warehouse_id.display_name',
         'pos_config_id.display_name',
         'record_name',
         'button_label', 'button_name',
@@ -115,6 +118,8 @@ class FlousVisibilityPicker(models.TransientModel):
                 wizard.target_label = wizard.menu_id.complete_name
             elif wizard.target_type == 'journal' and wizard.journal_id:
                 wizard.target_label = wizard.journal_id.display_name
+            elif wizard.target_type == 'warehouse' and wizard.warehouse_id:
+                wizard.target_label = wizard.warehouse_id.display_name
             elif wizard.target_type == 'pos_config' and wizard.pos_config_id:
                 wizard.target_label = wizard.pos_config_id.display_name
             elif wizard.target_type == 'record':
@@ -186,6 +191,24 @@ class FlousVisibilityPicker(models.TransientModel):
             'journal_id': journal.id,
             'visibility_mode': journal.visibility_mode,
             'user_ids': [(6, 0, journal.restricted_user_ids.ids)],
+        })
+        return wizard._get_dialog_action()
+
+    @api.model
+    def action_open_for_warehouse(self, warehouse_id):
+        self._check_visibility_admin()
+        try:
+            warehouse_id = int(warehouse_id)
+        except (TypeError, ValueError):
+            warehouse_id = 0
+        warehouse = self.env['stock.warehouse'].sudo().browse(warehouse_id).exists()
+        if not warehouse:
+            raise UserError(_('The selected warehouse could not be identified.'))
+        wizard = self.sudo().create({
+            'target_type': 'warehouse',
+            'warehouse_id': warehouse.id,
+            'visibility_mode': warehouse.visibility_mode,
+            'user_ids': [(6, 0, warehouse.restricted_user_ids.ids)],
         })
         return wizard._get_dialog_action()
 
@@ -304,6 +327,11 @@ class FlousVisibilityPicker(models.TransientModel):
             })
         elif self.target_type == 'journal':
             self.journal_id.sudo().write({
+                'restricted_user_ids': [(6, 0, selected_users.ids)],
+                'visibility_mode': self.visibility_mode,
+            })
+        elif self.target_type == 'warehouse':
+            self.warehouse_id.sudo().write({
                 'restricted_user_ids': [(6, 0, selected_users.ids)],
                 'visibility_mode': self.visibility_mode,
             })

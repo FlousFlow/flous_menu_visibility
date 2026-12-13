@@ -54,6 +54,22 @@ class TestVisibilityPicker(TransactionCase):
             'flous.visibility.picker',
         )
 
+    def test_action_apply_saves_warehouse_visibility_rule(self):
+        warehouse = self.env['stock.warehouse'].create({
+            'name': 'Visibility Picker Warehouse', 'code': 'VPW',
+        })
+        action = self.env['flous.visibility.picker'].action_open_for_warehouse(warehouse.id)
+        wizard = self.env['flous.visibility.picker'].browse(action['res_id'])
+        wizard.write({
+            'visibility_mode': 'show',
+            'user_ids': [(6, 0, [self.internal_user.id])],
+        })
+        wizard.action_apply()
+
+        warehouse.invalidate_recordset()
+        self.assertEqual(warehouse.visibility_mode, 'show')
+        self.assertEqual(warehouse.restricted_user_ids, self.internal_user)
+
     def test_action_apply_updates_existing_rule_instead_of_duplicating(self):
         journal = self.env['account.journal'].create({
             'name': 'Visibility Picker Update Journal', 'type': 'general', 'code': 'VPUJ',

@@ -54,7 +54,7 @@ export class VisibilityPickerSystray extends Component {
             document.addEventListener("click", this.onDocumentClick, true);
             document.body.classList.add("o_flous_visibility_picker_active");
             this.pickerNotificationClose = this.notification.add(
-                _t("Click a field, list column, view button, or accounting journal row to select it. Click a parent menu once to open it; double-click or Alt-click to select the parent menu."),
+                _t("Click a field, list column, view button, warehouse, or accounting journal row to select it. Click a parent menu once to open it; double-click or Alt-click to select the parent menu."),
                 { type: "info", sticky: true, title: _t("Visibility selection is active") },
             );
         } else {
@@ -196,6 +196,30 @@ export class VisibilityPickerSystray extends Component {
                 };
             }
         }
+        if (modelName === "product.product") {
+            const warehouseItem = eventTarget.closest?.(
+                ".o_search_panel_section.o_search_panel_warehouse .o_search_panel_category_value, " +
+                ".o_search_panel_section.o_search_panel_warehouse .o_search_panel_filter_value"
+            );
+            if (warehouseItem) {
+                const section = warehouseItem.closest(".o_search_panel_section");
+                const warehouseLabel = warehouseItem.querySelector(
+                    ".o_search_panel_label_title"
+                )?.textContent.trim();
+                const searchModel = controller?.searchModel || controller?.env?.searchModel;
+                const warehouseRows = [...(section?.querySelectorAll("ul > li.o_search_panel_filter_value") || [])];
+                const rowIndex = warehouseRows.indexOf(warehouseItem);
+                const warehouses = searchModel?.getWarehouses?.() || [];
+                const warehouse = rowIndex > 0 ? warehouses[rowIndex - 1] : null;
+                return {
+                    node: warehouseItem,
+                    type: "warehouse",
+                    warehouseId: Number(warehouse?.id || warehouseItem.dataset.id) || false,
+                    warehouseLabel,
+                    sectionLabel: section?.querySelector(".o_search_panel_section_header")?.textContent.trim(),
+                };
+            }
+        }
         if (modelName === "pos.config" || window.location.pathname.includes("/point-of-sale")) {
             const posRow = eventTarget.closest?.(
                 "tr.o_data_row[data-id], .o_kanban_record[data-id]"
@@ -239,16 +263,23 @@ export class VisibilityPickerSystray extends Component {
             ? document.getElementById(fieldId)?.closest(".o_field_widget[name]")
             : null;
         const listHeader = eventTarget.closest?.("th[data-name]");
+        const footerCell = eventTarget.closest?.("tfoot.o_list_footer td");
         const listCell = eventTarget.closest?.("td[name], td[data-name]");
-        const listFieldName = listCell?.getAttribute("name") || listCell?.dataset.name;
         const listTable = listCell?.closest("table");
-        const listCellHeader = listFieldName && listTable
-            ? [...listTable.querySelectorAll("th[data-name]")]
+        const footerTable = footerCell?.closest("table");
+        const footerHeader = footerCell && footerTable
+            ? footerTable.querySelectorAll("thead th")[footerCell.cellIndex]
+            : null;
+        const listFieldName = listCell?.getAttribute("name") || listCell?.dataset.name ||
+            footerHeader?.dataset.name;
+        const headerTable = listTable || footerTable;
+        const listCellHeader = listFieldName && headerTable
+            ? [...headerTable.querySelectorAll("th[data-name]")]
                 .find((header) => header.dataset.name === listFieldName)
             : null;
         // Prefer list headers for clicks inside a table so the whole list or
         // its navigation menu cannot steal a field selection.
-        const node = listHeader || listCellHeader || fieldNode || labelledField || listCell;
+        const node = listHeader || listCellHeader || fieldNode || labelledField || listCell || footerCell;
         if (node && !node.closest(".o_flous_visibility_picker")) {
             const controller = this.action.currentController;
             const modelName =
@@ -338,6 +369,18 @@ export class VisibilityPickerSystray extends Component {
                 );
                 target.journalId = journals[0]?.id || false;
             }
+            if (target.type === "warehouse" && !target.warehouseId && target.warehouseLabel) {
+                const warehouses = await this.orm.searchRead(
+                    "stock.warehouse",
+                    [["name", "=", target.warehouseLabel]],
+                    ["id"],
+                    { limit: 2 },
+                );
+                if (warehouses.length !== 1) {
+                    throw new Error(_t("This warehouse name is ambiguous. Open Warehouse Visibility to configure it."));
+                }
+                target.warehouseId = warehouses[0].id;
+            }
             const action = target.type === "menu"
                 ? await this.orm.call(
                     "flous.visibility.picker", "action_open_for_menu", [target.xmlid]
@@ -347,6 +390,10 @@ export class VisibilityPickerSystray extends Component {
                     "flous.visibility.picker",
                     "action_open_for_journal",
                     [target.journalId],
+                )
+                : target.type === "warehouse"
+                ? await this.orm.call(
+                    "flous.visibility.picker", "action_open_for_warehouse", [target.warehouseId],
                 )
                 : target.type === "record"
                 ? await this.orm.call(

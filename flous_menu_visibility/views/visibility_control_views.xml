@@ -123,6 +123,8 @@
                 <field name="name"/>
                 <field name="code"/>
                 <field name="company_id"/>
+                <field name="visibility_mode"/>
+                <field name="restricted_user_ids" widget="many2many_tags"/>
                 <field name="visible_user_ids" widget="many2many_tags"/>
             </list>
         </field>
@@ -142,6 +144,11 @@
                         <div>
                             <div class="text-muted small mb-1">Visible users</div>
                             <field name="visible_user_ids" widget="many2many_tags"/>
+                        </div>
+                        <div>
+                            <div class="text-muted small mb-1">Visibility rule</div>
+                            <field name="visibility_mode"/>
+                            <field name="restricted_user_ids" widget="many2many_tags"/>
                         </div>
                     </t>
                 </templates>
