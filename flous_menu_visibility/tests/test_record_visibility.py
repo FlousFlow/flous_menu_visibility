@@ -6,13 +6,13 @@ from odoo.tests.common import TransactionCase
 
 
 class TestRecordVisibility(TransactionCase):
-    """Verify per-user Kanban card filtering and its presentation-only scope."""
+    """Verify per-user list/Kanban record filtering and its presentation-only scope."""
 
     def setUp(self):
         super().setUp()
         self.internal_group = self.env.ref('base.group_user')
         self.model = self.env['ir.model']._get('res.partner')
-        self.record = self.env['res.partner'].create({'name': 'Flous Kanban Visibility Record'})
+        self.record = self.env['res.partner'].create({'name': 'Flous Record Visibility Test'})
         self.selected_user = self._new_user('flous_record_visibility_selected')
         self.other_user = self._new_user('flous_record_visibility_other')
 
@@ -25,7 +25,7 @@ class TestRecordVisibility(TransactionCase):
 
     def _create_rule(self, mode='hide', users=None, active=True):
         return self.env['flous.record.hide.rule'].create({
-            'name': 'Kanban visibility test',
+            'name': 'Record visibility test',
             'model_id': self.model.id,
             'record_id': self.record.id,
             'record_name': self.record.display_name,
@@ -64,10 +64,10 @@ class TestRecordVisibility(TransactionCase):
         self._create_rule('hide', [self.selected_user.id], active=False)
 
         self.assertEqual(self._hidden_ids(self.selected_user), [])
-        # Kanban visibility rules filter presentation. They are not ACLs or record rules.
+        # These rules filter supported views. They are not ACLs or record rules.
         self.assertEqual(
             self.env['res.partner'].with_user(self.selected_user).browse(self.record.id).name,
-            'Flous Kanban Visibility Record',
+            'Flous Record Visibility Test',
         )
 
     def test_invalid_ids_and_other_model_do_not_leak_hidden_record_ids(self):

@@ -18,7 +18,7 @@ class FlousVisibilityPicker(models.TransientModel):
             ('journal', 'Journal'),
             ('warehouse', 'Warehouse'),
             ('pos_config', 'Point of Sale'),
-            ('record', 'Kanban Record'),
+            ('record', 'List or Kanban Record'),
         ],
         required=True,
         readonly=True,
@@ -242,7 +242,7 @@ class FlousVisibilityPicker(models.TransientModel):
             record_id = 0
         record = self.env[model_name].sudo().browse(record_id).exists() if model else False
         if not model or not record:
-            raise UserError(_('The selected Kanban record could not be identified.'))
+            raise UserError(_('The selected record could not be identified.'))
         label = record_label or record.display_name
         rule = self.env['flous.record.hide.rule'].sudo().search([
             ('model_id', '=', model.id), ('record_id', '=', record.id),
@@ -346,7 +346,7 @@ class FlousVisibilityPicker(models.TransientModel):
                 ('record_id', '=', self.record_id),
             ], limit=1)
             values = {
-                'name': _('Kanban: %s') % self.record_name,
+                'name': _('Record: %s') % self.record_name,
                 'model_id': self.model_id.id,
                 'record_id': self.record_id,
                 'record_name': self.record_name,

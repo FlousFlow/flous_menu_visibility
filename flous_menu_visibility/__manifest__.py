@@ -4,7 +4,7 @@
 
 {
     'name': 'Menu, Field, Button, Warehouse & Journal Visibility Control',
-    'version': '18.0.7.0.0',
+    'version': '18.0.8.0.0',
     'category': 'Technical',
     'summary': 'Hide menus, fields and view buttons per user with a visual picker and access controls.',
     'description': """
@@ -23,6 +23,9 @@ Features:
 - Select a warehouse from the Inventory Stock report to hide it from selected users
   or show it only to selected users. Warehouse selectors, stock quantities, valuation
   amounts and aggregate totals follow the same warehouse visibility rule.
+- Select warehouse records from the Warehouses list and location records from supported
+  list or Kanban views. Generic record visibility hides the row/card in those views only;
+  it does not replace access rights or record rules.
 - Hide accounting journals per user with Odoo 18 record rules: a restricted user cannot
   read the journal, its entries (account.move) or their lines (account.move.line).
 - System administrators always see everything.

@@ -70,6 +70,28 @@ class TestVisibilityPicker(TransactionCase):
         self.assertEqual(warehouse.visibility_mode, 'show')
         self.assertEqual(warehouse.restricted_user_ids, self.internal_user)
 
+    def test_action_apply_saves_stock_location_record_rule(self):
+        warehouse = self.env['stock.warehouse'].create({
+            'name': 'Visibility Picker Location Warehouse', 'code': 'VPLW',
+        })
+        location = warehouse.lot_stock_id
+        action = self.env['flous.visibility.picker'].action_open_for_record(
+            'stock.location', location.id, location.display_name,
+        )
+        wizard = self.env['flous.visibility.picker'].browse(action['res_id'])
+        wizard.write({
+            'visibility_mode': 'show',
+            'user_ids': [(6, 0, [self.internal_user.id])],
+        })
+        wizard.action_apply()
+
+        rule = self.env['flous.record.hide.rule'].search([
+            ('model_name', '=', 'stock.location'), ('record_id', '=', location.id),
+        ])
+        self.assertEqual(len(rule), 1)
+        self.assertEqual(rule.visibility_mode, 'show')
+        self.assertEqual(rule.user_ids, self.internal_user)
+
     def test_action_apply_updates_existing_rule_instead_of_duplicating(self):
         journal = self.env['account.journal'].create({
             'name': 'Visibility Picker Update Journal', 'type': 'general', 'code': 'VPUJ',

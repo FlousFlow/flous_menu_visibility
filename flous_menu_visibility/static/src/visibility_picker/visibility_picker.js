@@ -99,6 +99,25 @@ export class VisibilityPickerSystray extends Component {
         };
     }
 
+    getListRecordInfo(row, controller = this.action.currentController) {
+        const rawId = row?.getAttribute("data-id");
+        const records = Array.isArray(controller?.model?.root?.records)
+            ? controller.model.root.records
+            : [];
+        const record = rawId
+            ? records.find((item) => String(item.id) === String(rawId))
+            : null;
+        const recordId = Number(record?.resId || rawId);
+        const label =
+            row?.querySelector('td[name="name"], td[data-name="name"], td[name="complete_name"]')?.textContent.trim() ||
+            row?.querySelector("td.o_data_cell")?.textContent.trim() ||
+            row?.textContent.trim();
+        return {
+            recordId: Number.isInteger(recordId) && recordId > 0 ? recordId : false,
+            recordLabel: label,
+        };
+    }
+
     scheduleKanbanVisibilityScan() {
         if (this.kanbanScanTimer) return;
         this.kanbanScanTimer = setTimeout(async () => {
@@ -113,7 +132,12 @@ export class VisibilityPickerSystray extends Component {
         if (!modelName) return;
         const cards = [...document.querySelectorAll(".o_kanban_record[data-id]")];
         const cardInfos = cards.map((card) => this.getKanbanRecordInfo(card, controller));
-        const recordIds = [...new Set(cardInfos.map((info) => info.recordId).filter(Boolean))];
+        const rows = [...document.querySelectorAll(".o_list_view tr.o_data_row[data-id]")];
+        const rowInfos = rows.map((row) => this.getListRecordInfo(row, controller));
+        const recordIds = [...new Set([
+            ...cardInfos.map((info) => info.recordId),
+            ...rowInfos.map((info) => info.recordId),
+        ].filter(Boolean))];
         if (!recordIds.length) return;
         try {
             const hiddenIds = new Set(await this.orm.call(
@@ -123,6 +147,11 @@ export class VisibilityPickerSystray extends Component {
                 const hidden = hiddenIds.has(cardInfos[index].recordId);
                 card.style.display = hidden ? "none" : "";
                 card.dataset.flousVisibilityHidden = hidden ? "1" : "0";
+            });
+            rows.forEach((row, index) => {
+                const hidden = hiddenIds.has(rowInfos[index].recordId);
+                row.style.display = hidden ? "none" : "";
+                row.dataset.flousVisibilityHidden = hidden ? "1" : "0";
             });
         } catch {
             // An unavailable optional service must never break a standard Kanban view.
@@ -195,6 +224,25 @@ export class VisibilityPickerSystray extends Component {
                     journalLabel,
                 };
             }
+        }
+        const listRow = eventTarget.closest?.(".o_list_view tr.o_data_row[data-id]");
+        if (listRow && modelName) {
+            const { recordId, recordLabel } = this.getListRecordInfo(listRow, controller);
+            if (modelName === "stock.warehouse") {
+                return {
+                    node: listRow,
+                    type: "warehouse",
+                    warehouseId: recordId,
+                    warehouseLabel: recordLabel,
+                };
+            }
+            return {
+                node: listRow,
+                type: "record",
+                modelName,
+                recordId,
+                recordLabel,
+            };
         }
         if (modelName === "product.product") {
             const warehouseItem = eventTarget.closest?.(

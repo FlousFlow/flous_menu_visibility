@@ -38,11 +38,11 @@
         </field>
     </record>
     <record id="action_record_hide_rule" model="ir.actions.act_window">
-        <field name="name">Kanban Record Visibility Rules</field>
+        <field name="name">Record Visibility Rules</field>
         <field name="res_model">flous.record.hide.rule</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_record_hide_rule" name="Kanban Record Visibility Rules"
+    <menuitem id="menu_record_hide_rule" name="Record Visibility Rules"
               parent="menu_visibility_control" action="action_record_hide_rule"
               groups="base.group_system" sequence="47"/>
 </odoo>
