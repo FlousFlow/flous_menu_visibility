@@ -9,14 +9,14 @@ from .visibility_utils import visibility_mode_field
 class FlousRecordHideRule(models.Model):
     """Presentation rule for one record in any Odoo model.
 
-    The rule is consumed by the backend visibility picker for Kanban cards.
+    The rule is consumed by the visibility picker for list rows and Kanban cards.
     It intentionally does not replace Odoo ACLs or record rules: the record can
     still be accessed through a permitted server-side route unless a standard
     security rule also denies it.
     """
 
     _name = 'flous.record.hide.rule'
-    _description = 'Kanban Record Visibility Rule'
+    _description = 'Record Visibility Rule'
     _order = 'sequence, id'
 
     name = fields.Char(required=True)
@@ -35,14 +35,14 @@ class FlousRecordHideRule(models.Model):
         for rule in self:
             rule.user_count = len(rule.user_ids)
 
-    _sql_constraints = [
-        ('model_record_unique', 'unique(model_id, record_id)',
-         'A visibility rule for this record already exists.'),
-    ]
+    _model_record_unique = models.Constraint(
+        'unique(model_id, record_id)',
+        'A visibility rule for this record already exists.',
+    )
 
     @api.model
     def get_hidden_record_ids(self, model_name, record_ids):
-        """Return record ids hidden for the current user in the Kanban UI."""
+        """Return record ids hidden for the current user in supported views."""
         if self.env.user.has_group('base.group_system'):
             return []
         try:

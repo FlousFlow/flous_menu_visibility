@@ -92,6 +92,22 @@ class TestJournalVisibility(TransactionCase):
         found = self._visible_journals(self.test_user)
         self.assertIn(self.journal_a, found)
 
+    def test_show_only_and_hide_modes(self):
+        self.journal_a.write({
+            'visibility_mode': 'show', 'restricted_user_ids': [(6, 0, self.test_user.ids)],
+        })
+        self.journal_b.write({
+            'visibility_mode': 'hide', 'restricted_user_ids': [(6, 0, self.test_user.ids)],
+        })
+        self.assertIn(self.journal_a, self._visible_journals(self.test_user))
+        self.assertNotIn(self.journal_b, self._visible_journals(self.test_user))
+        outsider = self.env['res.users'].create({
+            'name': 'Journal outsider', 'login': 'flous_journal_outsider',
+            'group_ids': [(6, 0, (self.env.ref('base.group_user') | self.env.ref('account.group_account_user')).ids)],
+        })
+        self.assertNotIn(self.journal_a, self._visible_journals(outsider))
+        self.assertIn(self.journal_b, self._visible_journals(outsider))
+
     def test_sync_from_journal_side(self):
         """Selecting a user on the journal form reflects on the user record."""
         self.journal_a.restricted_user_ids = [(4, self.test_user.id)]

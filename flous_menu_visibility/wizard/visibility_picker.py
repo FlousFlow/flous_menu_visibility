@@ -16,8 +16,9 @@ class FlousVisibilityPicker(models.TransientModel):
             ('menu', 'Menu'),
             ('button', 'Button'),
             ('journal', 'Journal'),
+            ('warehouse', 'Warehouse'),
             ('pos_config', 'Point of Sale'),
-            ('record', 'Kanban Record'),
+            ('record', 'List or Kanban Record'),
         ],
         required=True,
         readonly=True,
@@ -26,6 +27,7 @@ class FlousVisibilityPicker(models.TransientModel):
     field_id = fields.Many2one('ir.model.fields', readonly=True)
     menu_id = fields.Many2one('ir.ui.menu', readonly=True)
     journal_id = fields.Many2one('account.journal', readonly=True)
+    warehouse_id = fields.Many2one('stock.warehouse', readonly=True)
     pos_config_id = fields.Many2one('pos.config', readonly=True)
     record_id = fields.Integer(readonly=True)
     record_name = fields.Char(readonly=True)
@@ -46,12 +48,13 @@ class FlousVisibilityPicker(models.TransientModel):
     visibility_mode = fields.Selection(
         [('hide', 'Hide from selected users'), ('show', 'Show only to selected users')],
         string='Visibility Mode', required=True, default='hide',
+        help='Choose whether the selected users are hidden or are the only users allowed to see the item.',
     )
     target_label = fields.Char(compute='_compute_target_label')
     user_ids = fields.Many2many(
-        'res.users', string='Hide from Users',
+        'res.users', string='Selected Users',
         domain="[('id', 'in', eligible_user_ids)]",
-        help='Select the internal users who should not see this item. '
+        help='Select internal users for the chosen visibility mode. '
              'System administrators always retain visibility.',
     )
     eligible_user_ids = fields.Many2many(
@@ -100,6 +103,7 @@ class FlousVisibilityPicker(models.TransientModel):
         'target_type', 'model_id', 'field_id.field_description',
         'menu_id.complete_name',
         'journal_id.display_name',
+        'warehouse_id.display_name',
         'pos_config_id.display_name',
         'record_name',
         'button_label', 'button_name',
@@ -114,6 +118,8 @@ class FlousVisibilityPicker(models.TransientModel):
                 wizard.target_label = wizard.menu_id.complete_name
             elif wizard.target_type == 'journal' and wizard.journal_id:
                 wizard.target_label = wizard.journal_id.display_name
+            elif wizard.target_type == 'warehouse' and wizard.warehouse_id:
+                wizard.target_label = wizard.warehouse_id.display_name
             elif wizard.target_type == 'pos_config' and wizard.pos_config_id:
                 wizard.target_label = wizard.pos_config_id.display_name
             elif wizard.target_type == 'record':
@@ -189,6 +195,24 @@ class FlousVisibilityPicker(models.TransientModel):
         return wizard._get_dialog_action()
 
     @api.model
+    def action_open_for_warehouse(self, warehouse_id):
+        self._check_visibility_admin()
+        try:
+            warehouse_id = int(warehouse_id)
+        except (TypeError, ValueError):
+            warehouse_id = 0
+        warehouse = self.env['stock.warehouse'].sudo().browse(warehouse_id).exists()
+        if not warehouse:
+            raise UserError(_('The selected warehouse could not be identified.'))
+        wizard = self.sudo().create({
+            'target_type': 'warehouse',
+            'warehouse_id': warehouse.id,
+            'visibility_mode': warehouse.visibility_mode,
+            'user_ids': [(6, 0, warehouse.restricted_user_ids.ids)],
+        })
+        return wizard._get_dialog_action()
+
+    @api.model
     def action_open_for_pos_config(self, pos_config_id):
         self._check_visibility_admin()
         try:
@@ -218,7 +242,7 @@ class FlousVisibilityPicker(models.TransientModel):
             record_id = 0
         record = self.env[model_name].sudo().browse(record_id).exists() if model else False
         if not model or not record:
-            raise UserError(_('The selected Kanban record could not be identified.'))
+            raise UserError(_('The selected record could not be identified.'))
         label = record_label or record.display_name
         rule = self.env['flous.record.hide.rule'].sudo().search([
             ('model_id', '=', model.id), ('record_id', '=', record.id),
@@ -306,6 +330,11 @@ class FlousVisibilityPicker(models.TransientModel):
                 'restricted_user_ids': [(6, 0, selected_users.ids)],
                 'visibility_mode': self.visibility_mode,
             })
+        elif self.target_type == 'warehouse':
+            self.warehouse_id.sudo().write({
+                'restricted_user_ids': [(6, 0, selected_users.ids)],
+                'visibility_mode': self.visibility_mode,
+            })
         elif self.target_type == 'pos_config':
             self.pos_config_id.sudo().write({
                 'restricted_user_ids': [(6, 0, selected_users.ids)],
@@ -317,7 +346,7 @@ class FlousVisibilityPicker(models.TransientModel):
                 ('record_id', '=', self.record_id),
             ], limit=1)
             values = {
-                'name': _('Kanban: %s') % self.record_name,
+                'name': _('Record: %s') % self.record_name,
                 'model_id': self.model_id.id,
                 'record_id': self.record_id,
                 'record_name': self.record_name,

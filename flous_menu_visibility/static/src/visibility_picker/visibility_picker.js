@@ -1,7 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onWillDestroy, signal } from "@odoo/owl";
-import { onMounted } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, signal } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 import { user } from "@web/core/user";
 import { registry } from "@web/core/registry";
@@ -55,7 +54,7 @@ export class VisibilityPickerSystray extends Component {
             document.addEventListener("click", this.onDocumentClick, true);
             document.body.classList.add("o_flous_visibility_picker_active");
             this.pickerNotificationClose = this.notification.add(
-                _t("Click a field, list column, view button, or accounting journal row to select it. Click a parent menu once to open it; double-click or Alt-click to select the parent menu."),
+                _t("Click a field, list column, view button, warehouse, or accounting journal row to select it. Click a parent menu once to open it; double-click or Alt-click to select the parent menu."),
                 { type: "info", sticky: true, title: _t("Visibility selection is active") },
             );
         } else {
@@ -100,6 +99,25 @@ export class VisibilityPickerSystray extends Component {
         };
     }
 
+    getListRecordInfo(row, controller = this.action.currentController) {
+        const rawId = row?.getAttribute("data-res-id") || row?.getAttribute("data-id");
+        const records = Array.isArray(controller?.model?.root?.records)
+            ? controller.model.root.records
+            : [];
+        const record = rawId
+            ? records.find((item) => String(item.id) === String(rawId))
+            : null;
+        const recordId = Number(record?.resId || rawId);
+        const label =
+            row?.querySelector('td[name="name"], td[data-name="name"], td[name="complete_name"]')?.textContent.trim() ||
+            row?.querySelector("td.o_data_cell")?.textContent.trim() ||
+            row?.textContent.trim();
+        return {
+            recordId: Number.isInteger(recordId) && recordId > 0 ? recordId : false,
+            recordLabel: label,
+        };
+    }
+
     scheduleKanbanVisibilityScan() {
         if (this.kanbanScanTimer) return;
         this.kanbanScanTimer = setTimeout(async () => {
@@ -114,7 +132,12 @@ export class VisibilityPickerSystray extends Component {
         if (!modelName) return;
         const cards = [...document.querySelectorAll(".o_kanban_record[data-id]")];
         const cardInfos = cards.map((card) => this.getKanbanRecordInfo(card, controller));
-        const recordIds = [...new Set(cardInfos.map((info) => info.recordId).filter(Boolean))];
+        const rows = [...document.querySelectorAll(".o_list_view tr.o_data_row[data-id]")];
+        const rowInfos = rows.map((row) => this.getListRecordInfo(row, controller));
+        const recordIds = [...new Set([
+            ...cardInfos.map((info) => info.recordId),
+            ...rowInfos.map((info) => info.recordId),
+        ].filter(Boolean))];
         if (!recordIds.length) return;
         try {
             const hiddenIds = new Set(await this.orm.call(
@@ -124,6 +147,11 @@ export class VisibilityPickerSystray extends Component {
                 const hidden = hiddenIds.has(cardInfos[index].recordId);
                 card.style.display = hidden ? "none" : "";
                 card.dataset.flousVisibilityHidden = hidden ? "1" : "0";
+            });
+            rows.forEach((row, index) => {
+                const hidden = hiddenIds.has(rowInfos[index].recordId);
+                row.style.display = hidden ? "none" : "";
+                row.dataset.flousVisibilityHidden = hidden ? "1" : "0";
             });
         } catch {
             // An unavailable optional service must never break a standard Kanban view.
@@ -180,29 +208,86 @@ export class VisibilityPickerSystray extends Component {
         const controller = this.action.currentController;
         const modelName = this.getControllerModelName(controller);
         if (modelName === "account.journal") {
-            const journalRow = eventTarget.closest?.("tr.o_data_row[data-res-id]");
-            const journalId = Number(journalRow?.getAttribute("data-res-id"));
-            if (journalRow && Number.isInteger(journalId) && journalId > 0) {
-                const nameCell = journalRow.querySelector(
-                    'td[name="name"], td[data-name="name"]'
-                );
+            const journalRow = eventTarget.closest?.("tr.o_data_row[data-id]");
+            const rawJournalId =
+                journalRow?.getAttribute("data-res-id") || journalRow?.getAttribute("data-id");
+            const journalId = Number(rawJournalId);
+            const nameCell = journalRow?.querySelector(
+                'td[name="name"], td[data-name="name"]'
+            );
+            const journalLabel = nameCell?.textContent.trim() || journalRow?.textContent.trim();
+            if (journalRow && journalLabel) {
                 return {
                     node: journalRow,
                     type: "journal",
-                    journalId,
-                    journalLabel: nameCell?.textContent.trim() || journalRow.textContent.trim(),
+                    journalId: Number.isInteger(journalId) && journalId > 0 ? journalId : false,
+                    journalLabel,
                 };
             }
         }
-        if (modelName === "pos.config") {
-            const posRow = eventTarget.closest?.("tr.o_data_row[data-id]");
-            const posId = Number(posRow?.getAttribute("data-id"));
-            if (posRow && Number.isInteger(posId) && posId > 0) {
+        const listRow = eventTarget.closest?.(".o_list_view tr.o_data_row[data-id]");
+        if (listRow && modelName && modelName !== "pos.config") {
+            const { recordId, recordLabel } = this.getListRecordInfo(listRow, controller);
+            if (modelName === "stock.warehouse") {
+                return {
+                    node: listRow,
+                    type: "warehouse",
+                    warehouseId: recordId,
+                    warehouseLabel: recordLabel,
+                };
+            }
+            return {
+                node: listRow,
+                type: "record",
+                modelName,
+                recordId,
+                recordLabel,
+            };
+        }
+        if (modelName === "product.product") {
+            const warehouseItem = eventTarget.closest?.(
+                ".o_search_panel_section.o_search_panel_warehouse .o_search_panel_category_value, " +
+                ".o_search_panel_section.o_search_panel_warehouse .o_search_panel_filter_value"
+            );
+            if (warehouseItem) {
+                const section = warehouseItem.closest(".o_search_panel_section");
+                const warehouseLabel = warehouseItem.textContent.trim();
+                const searchModel = controller?.searchModel || controller?.env?.searchModel;
+                const warehouseRows = [...(section?.querySelectorAll("ul > li.o_search_panel_filter_value") || [])];
+                const rowIndex = warehouseRows.indexOf(warehouseItem);
+                const warehouses = searchModel?.getWarehouses?.() || [];
+                const warehouse = rowIndex > 0 ? warehouses[rowIndex - 1] : null;
+                return {
+                    node: warehouseItem,
+                    type: "warehouse",
+                    warehouseId: Number(warehouse?.id || warehouseItem.dataset.id) || false,
+                    warehouseLabel,
+                    sectionLabel: section?.querySelector(".o_search_panel_section_header")?.textContent.trim(),
+                };
+            }
+        }
+        if (modelName === "pos.config" || window.location.pathname.includes("/point-of-sale")) {
+            const posRow = eventTarget.closest?.(
+                "tr.o_data_row[data-id], .o_kanban_record[data-id]"
+            );
+            const rawPosId = posRow?.getAttribute("data-res-id") || posRow?.getAttribute("data-id");
+            const records = controller?.model?.root?.records;
+            const cardRecords = Array.isArray(records) ? records : [];
+            const cardIndex = posRow
+                ? [...document.querySelectorAll(".o_kanban_record[data-id]")].indexOf(posRow)
+                : -1;
+            const posRecord = rawPosId && cardRecords.length
+                ? cardRecords.find((record) => record.id === rawPosId) || cardRecords[cardIndex]
+                : null;
+            const posId = Number(posRecord?.resId || rawPosId);
+            if (posRow) {
                 return {
                     node: posRow,
                     type: "pos_config",
-                    posConfigId: posId,
-                    posConfigLabel: posRow.textContent.trim(),
+                    posConfigId: Number.isInteger(posId) && posId > 0 ? posId : false,
+                    posConfigLabel:
+                        posRow.querySelector('[name="card_title"] > span')?.textContent.trim() ||
+                        posRow.textContent.trim(),
                 };
             }
         }
@@ -224,19 +309,29 @@ export class VisibilityPickerSystray extends Component {
             ? document.getElementById(fieldId)?.closest(".o_field_widget[name]")
             : null;
         const listHeader = eventTarget.closest?.("th[data-name]");
+        const footerCell = eventTarget.closest?.("tfoot.o_list_footer td");
         const listCell = eventTarget.closest?.("td[name], td[data-name]");
-        const listFieldName = listCell?.getAttribute("name") || listCell?.dataset.name;
         const listTable = listCell?.closest("table");
-        const listCellHeader = listFieldName && listTable
-            ? [...listTable.querySelectorAll("th[data-name]")]
+        const footerTable = footerCell?.closest("table");
+        const footerHeader = footerCell && footerTable
+            ? footerTable.querySelectorAll("thead th")[footerCell.cellIndex]
+            : null;
+        const listFieldName = listCell?.getAttribute("name") || listCell?.dataset.name ||
+            footerHeader?.dataset.name;
+        const headerTable = listTable || footerTable;
+        const listCellHeader = listFieldName && headerTable
+            ? [...headerTable.querySelectorAll("th[data-name]")]
                 .find((header) => header.dataset.name === listFieldName)
             : null;
         // Prefer list headers for clicks inside a table so the whole list or
         // its navigation menu cannot steal a field selection.
-        const node = listHeader || listCellHeader || fieldNode || labelledField || listCell;
+        const node = listHeader || listCellHeader || fieldNode || labelledField || listCell || footerCell;
         if (node && !node.closest(".o_flous_visibility_picker")) {
             const controller = this.action.currentController;
-            const modelName = controller?.props?.resModel;
+            const modelName =
+                controller?.props?.resModel ||
+                controller?.model?.root?.resModel ||
+                controller?.model?.root?.config?.resModel;
             const fieldName = node.getAttribute("name") || node.dataset.name;
             if (modelName && fieldName) {
                 return { node, type: "field", modelName, fieldName };
@@ -311,6 +406,27 @@ export class VisibilityPickerSystray extends Component {
                 );
                 target.posConfigId = configs[0]?.id || false;
             }
+            if (target.type === "journal" && !target.journalId && target.journalLabel) {
+                const journals = await this.orm.searchRead(
+                    "account.journal",
+                    [["name", "=", target.journalLabel]],
+                    ["id"],
+                    { limit: 1 },
+                );
+                target.journalId = journals[0]?.id || false;
+            }
+            if (target.type === "warehouse" && !target.warehouseId && target.warehouseLabel) {
+                const warehouses = await this.orm.searchRead(
+                    "stock.warehouse",
+                    [["name", "=", target.warehouseLabel]],
+                    ["id"],
+                    { limit: 2 },
+                );
+                if (warehouses.length !== 1) {
+                    throw new Error(_t("This warehouse name is ambiguous. Open Warehouse Visibility to configure it."));
+                }
+                target.warehouseId = warehouses[0].id;
+            }
             const action = target.type === "menu"
                 ? await this.orm.call(
                     "flous.visibility.picker", "action_open_for_menu", [target.xmlid]
@@ -320,6 +436,10 @@ export class VisibilityPickerSystray extends Component {
                     "flous.visibility.picker",
                     "action_open_for_journal",
                     [target.journalId],
+                )
+                : target.type === "warehouse"
+                ? await this.orm.call(
+                    "flous.visibility.picker", "action_open_for_warehouse", [target.warehouseId],
                 )
                 : target.type === "record"
                 ? await this.orm.call(

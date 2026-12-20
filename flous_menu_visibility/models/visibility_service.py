@@ -6,7 +6,7 @@ from odoo import models
 
 
 class FlousVisibilityService(models.Model):
-    """Small read-only RPC facade used by the Kanban visibility picker."""
+    """Small read-only RPC facade used by the record visibility picker."""
 
     _name = 'flous.visibility.service'
     _description = 'Visibility Service'

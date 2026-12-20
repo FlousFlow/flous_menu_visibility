@@ -4,7 +4,7 @@
 
 {
     'name': 'Menu, Field, Button, Warehouse & Journal Visibility Control',
-    'version': '20.0.3.0.3',
+    'version': '20.0.4.0.0',
     'category': 'Technical',
     'summary': 'Hide menus, fields and view buttons per user with a visual picker and access controls.',
     'description': """
@@ -20,7 +20,9 @@ Features:
 - Restrict complete Point of Sale configurations per user, including direct POS launch and session data loading.
 - Restrict warehouse operations per user (Warehouse Visibility group): users in the
   group only see operations of the warehouses listed in Visibility Control.
-- Hide accounting journals per user with Odoo 18 record rules: a restricted user cannot
+- Select warehouses in the stock report or warehouse list and control stock visibility.
+- Select list and Kanban records, including locations, for UI visibility rules.
+- Hide accounting journals per user with Odoo 20 access restrictions: a restricted user cannot
   read the journal, its entries (account.move) or their lines (account.move.line).
 - System administrators always see everything.
 
@@ -31,7 +33,7 @@ server-side access. Use Odoo access rights when the value itself is confidential
     'author': 'Flous Flow',
     'website': 'https://flousflow.com/',
     'maintainer': 'Flous Flow',
-    'depends': ['base', 'stock', 'account', 'point_of_sale'],
+    'depends': ['base', 'stock', 'stock_account', 'account', 'point_of_sale'],
     'data': [
         'security/ir.access.csv',
         'security/security.xml',

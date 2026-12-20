@@ -57,7 +57,7 @@ class PosConfig(models.Model):
                     raise ValidationError(_('Close the active POS session before restricting this point of sale.'))
             if not self.env.context.get('flous_skip_pos_visibility_admin_guard'):
                 self._remove_system_administrators_from_restrictions()
-            self.env.registry.clear_cache()
+            self.env.transaction.invalidate_access_cache()
         return result
 
     def _remove_system_administrators_from_restrictions(self):

@@ -104,3 +104,28 @@ class TestWarehouseVisibility(TransactionCase):
         outsider = self._new_user('flous_wh_sync_user')
         self.wh_a.visible_user_ids = [(4, outsider.id)]
         self.assertIn(self.wh_a, outsider.visible_warehouse_ids)
+
+    def test_direct_show_and_hide_warehouse_rules(self):
+        self.wh_a.write({'visibility_mode': 'show', 'restricted_user_ids': [(6, 0, self.user_a.ids)]})
+        self.wh_b.write({'visibility_mode': 'hide', 'restricted_user_ids': [(6, 0, self.user_a.ids)]})
+        outsider = self._new_user('flous_wh_direct_outsider')
+        for user, expected in ((self.user_a, self.wh_a), (outsider, self.wh_b)):
+            found = self.env['stock.warehouse'].with_user(user).search([
+                ('id', 'in', (self.wh_a | self.wh_b).ids),
+            ])
+            self.assertEqual(found, expected)
+
+    def test_standard_valuation_respects_visible_warehouse(self):
+        product = self.env['product.product'].create({
+            'name': 'Visibility valuation test', 'is_storable': True,
+            'standard_price': 10,
+        })
+        quant = self.env['stock.quant']
+        quant._update_available_quantity(product, self.wh_a.lot_stock_id, 3)
+        quant._update_available_quantity(product, self.wh_b.lot_stock_id, 7)
+        self.wh_a.write({'visibility_mode': 'show', 'restricted_user_ids': [(6, 0, self.user_a.ids)]})
+        self.wh_b.write({'visibility_mode': 'hide', 'restricted_user_ids': [(6, 0, self.user_a.ids)]})
+        visible = product.with_user(self.user_a)
+        self.assertEqual(visible.qty_available, 3)
+        self.assertAlmostEqual(visible.total_value, 30)
+        self.assertAlmostEqual(visible.with_context(warehouse_id=self.wh_a.id).total_value, 30)
