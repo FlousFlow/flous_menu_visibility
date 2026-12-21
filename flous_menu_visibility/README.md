@@ -111,10 +111,11 @@ warehouse's operations**.
 
 1. Open **Settings → Visibility Control → Warehouse Visibility**.
 2. Add the operator to the **Warehouse Visibility** group.
-3. On each warehouse row, select the users allowed to see its operations.
+3. The user’s company-specific Default Warehouse is visible automatically.
+4. Optionally select additional users on each warehouse row.
 
 From then on, that user only sees operations (receipts, deliveries, internal
-transfers) of those warehouses — not in the Operations dashboard, not in the
+transfers) of their default and additionally selected warehouses — not in the Operations dashboard, not in the
 lists, not through reports or the API. Users outside the group (and admins)
 always see everything.
 
@@ -129,7 +130,8 @@ always see everything.
 | `stock.move.line`   | `ir.access` `move_line_warehouse_visibility_rule`      | Hides move lines of other warehouses |
 
 The three rules are **group rules** on the `Warehouse Visibility` group and
-filter by the user's `visible_warehouse_ids`. Stock ships no permissive
+filter by the union of the user's company-specific `property_warehouse_id` and
+`visible_warehouse_ids`. Direct warehouse restrictions still apply. Stock ships no permissive
 per-user group rules on these models (only company-based global rules), so
 the restriction is not neutralized. The rules apply to **read** only.
 
@@ -191,7 +193,7 @@ To upgrade an already-installed copy:
 - [ ] User A sees only warehouse A's operations (its step of the transfer).
 - [ ] User B (assigned warehouse B) sees only warehouse B's step.
 - [ ] Users outside the group and the admin see every operation.
-- [ ] A group member with no assigned warehouse sees no operations.
+- [ ] A group member with no default or additional warehouse sees no operations.
 - [ ] Removing the user from the group restores full visibility.
 
 ### Journals

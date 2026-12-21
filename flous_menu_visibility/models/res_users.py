@@ -46,15 +46,15 @@ class ResUsers(models.Model):
         string='Visible Warehouses',
         help="Warehouses whose operations (receipts, deliveries, internal "
              "transfers) this user can see. Only applies to users in the "
-             "'Warehouse Visibility' group: they see operations of these "
-             "warehouses only. An empty list means no operations are visible "
+             "'Warehouse Visibility' group: they see their default warehouse and "
+             "these additional warehouses. An empty list leaves the default warehouse visible "
              "for group members. Users outside that group (and system "
              "administrators) always see everything.",
     )
 
     def write(self, vals):
         res = super().write(vals)
-        if 'visible_warehouse_ids' in vals or 'hidden_journal_ids' in vals:
+        if {'visible_warehouse_ids', 'property_warehouse_id', 'hidden_journal_ids'} & vals.keys():
             # ir.access domains are cached per user (uid). Invalidate the
             # registry cache so the new restrictions apply immediately.
             self.env.transaction.invalidate_access_cache()

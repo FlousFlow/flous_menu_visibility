@@ -4,7 +4,7 @@
 
 {
     'name': 'Menu, Field, Button, Warehouse & Journal Visibility Control',
-    'version': '20.0.4.0.0',
+    'version': '20.0.4.0.5',
     'category': 'Technical',
     'summary': 'Hide menus, fields and view buttons per user with a visual picker and access controls.',
     'description': """
@@ -33,7 +33,7 @@ server-side access. Use Odoo access rights when the value itself is confidential
     'author': 'Flous Flow',
     'website': 'https://flousflow.com/',
     'maintainer': 'Flous Flow',
-    'depends': ['base', 'stock', 'stock_account', 'account', 'point_of_sale'],
+    'depends': ['base', 'stock', 'stock_account', 'account', 'point_of_sale', 'sale_stock'],
     'data': [
         'security/ir.access.csv',
         'security/security.xml',
@@ -50,8 +50,8 @@ server-side access. Use Odoo access rights when the value itself is confidential
     ],
     'assets': {
         'web.assets_backend': [
-            'flous_menu_visibility/static/src/visibility_picker/visibility_picker.js',
-            'flous_menu_visibility/static/src/visibility_picker/visibility_picker.xml',
+            'flous_menu_visibility/static/src/visibility_picker/visibility_picker_20_0_4_0_4.js',
+            'flous_menu_visibility/static/src/visibility_picker/visibility_picker_20_0_4_0_4.xml',
             'flous_menu_visibility/static/src/visibility_picker/visibility_picker.scss',
         ],
     },

@@ -5,6 +5,11 @@
             <attribute name="t-att-data-res-id">record.resId</attribute>
         </xpath>
     </t>
+    <t t-inherit="web.KanbanRecord" t-inherit-mode="extension">
+        <xpath expr="//article" position="attributes">
+            <attribute name="t-att-data-res-id">this.props.record.resId</attribute>
+        </xpath>
+    </t>
     <t t-name="flous_menu_visibility.VisibilityPickerSystray" owl="1">
         <button t-if="this.isSystem" type="button"
                 class="o_flous_visibility_picker o_nav_entry px-2"

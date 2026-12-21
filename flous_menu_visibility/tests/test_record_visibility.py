@@ -79,3 +79,11 @@ class TestRecordVisibility(TransactionCase):
             .get_hidden_record_ids('res.company', [self.record.id]),
             [],
         )
+
+    def test_rpc_service_accepts_model_style_arguments(self):
+        from odoo.service.model import call_kw
+
+        self._create_rule('hide', [self.selected_user.id])
+        service = self.env['flous.visibility.service'].with_user(self.selected_user)
+        result = call_kw(service, 'get_hidden_record_ids', ['res.partner', [self.record.id]], {})
+        self.assertEqual(result, [self.record.id])

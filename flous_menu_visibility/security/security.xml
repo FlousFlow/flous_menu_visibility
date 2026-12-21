@@ -14,24 +14,24 @@
         <field name="name">Picking warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_picking" />
         <field name="operation">r</field>
-        <field name="domain">[('picking_type_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
+        <field name="domain">[('picking_type_id.warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids))] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
     </record>
     <record id="move_warehouse_visibility_rule" model="ir.access">
         <field name="name">Move warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_move" />
         <field name="operation">r</field>
-        <field name="domain">['|', ('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
+        <field name="domain">['|', ('location_id.warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids)), ('location_dest_id.warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids))] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
     </record>
     <record id="move_line_warehouse_visibility_rule" model="ir.access">
         <field name="name">Move line warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_move_line" />
         <field name="operation">r</field>
-        <field name="domain">['|', ('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
+        <field name="domain">['|', ('location_id.warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids)), ('location_dest_id.warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids))] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
     </record>
     <record id="warehouse_visibility_rule" model="ir.access">
         <field name="name">Warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_warehouse" />
-        <field name="domain">[('id', 'in', user.visible_warehouse_ids.ids)] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
+        <field name="domain">[('id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids))] if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
         <field name="operation">r</field>
     </record>
     <record id="warehouse_direct_visibility_rule" model="ir.access">
@@ -73,13 +73,13 @@
     <record id="quant_warehouse_visibility_rule" model="ir.access">
         <field name="name">Stock quantity warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_quant" />
-        <field name="domain">([(1, '=', 1)] if user.has_group('base.group_system') else [('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]) if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
+        <field name="domain">([(1, '=', 1)] if user.has_group('base.group_system') else [('location_id.warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids))]) if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
         <field name="operation">r</field>
     </record>
     <record id="stock_quantity_report_warehouse_visibility_rule" model="ir.access">
         <field name="name">Stock quantity report warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_report_stock_quantity" />
-        <field name="domain">([(1, '=', 1)] if user.has_group('base.group_system') else [('warehouse_id', 'in', user.visible_warehouse_ids.ids)]) if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
+        <field name="domain">([(1, '=', 1)] if user.has_group('base.group_system') else [('warehouse_id', 'in', (user.visible_warehouse_ids.ids + user.with_company(company_id).property_warehouse_id.ids))]) if user.has_group('flous_menu_visibility.group_warehouse_visibility') and not user.has_group('base.group_system') else [('id', '!=', False)]</field>
         <field name="operation">r</field>
     </record>
 </odoo>

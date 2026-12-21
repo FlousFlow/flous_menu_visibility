@@ -49,6 +49,7 @@ class TestWarehouseVisibility(TransactionCase):
             'name': 'Flous ' + login,
             'login': login,
             'group_ids': [(6, 0, groups)],
+            'property_warehouse_id': False,
         }
         if warehouse_ids:
             vals['visible_warehouse_ids'] = [(6, 0, warehouse_ids)]
@@ -57,6 +58,55 @@ class TestWarehouseVisibility(TransactionCase):
     def _visible_pickings(self, user):
         return self.env['stock.picking'].with_user(user).search(
             [('id', 'in', (self.picking_a | self.picking_b).ids)])
+
+
+    def test_default_warehouse_is_visible_without_manual_assignment(self):
+        operator = self._new_user('flous_wh_default', restricted=True)
+        operator.property_warehouse_id = self.wh_a
+        self.assertFalse(operator.visible_warehouse_ids)
+        found = self._visible_pickings(operator)
+        self.assertIn(self.picking_a, found)
+        self.assertNotIn(self.picking_b, found)
+        warehouses = self.env['stock.warehouse'].with_user(operator).search([
+            ('id', 'in', (self.wh_a | self.wh_b).ids),
+        ])
+        self.assertEqual(warehouses, self.wh_a)
+
+    def test_default_and_additional_warehouses_are_visible(self):
+        operator = self._new_user('flous_wh_combined', restricted=True,
+                                  warehouse_ids=self.wh_b.ids)
+        operator.property_warehouse_id = self.wh_a
+        self.assertEqual(self._visible_pickings(operator), self.picking_a | self.picking_b)
+        operator.property_warehouse_id = False
+        self.assertEqual(self._visible_pickings(operator), self.picking_b)
+
+    def test_default_warehouse_respects_direct_restrictions(self):
+        operator = self._new_user('flous_wh_direct_default', restricted=True)
+        operator.property_warehouse_id = self.wh_a
+        self.wh_a.write({'visibility_mode': 'hide', 'restricted_user_ids': [(4, operator.id)]})
+        self.assertFalse(self._visible_pickings(operator))
+
+
+    def test_default_warehouse_is_scoped_to_active_company(self):
+        company = self.env['res.company'].create({'name': 'Visibility Second Company'})
+        warehouse = self.env['stock.warehouse'].with_company(company).create({
+            'name': 'Visibility Second Warehouse', 'code': 'VSW',
+            'company_id': company.id,
+        })
+        picking = self.env['stock.picking'].with_company(company).create({
+            'picking_type_id': warehouse.int_type_id.id,
+            'location_id': warehouse.lot_stock_id.id,
+            'location_dest_id': warehouse.lot_stock_id.id,
+        })
+        operator = self._new_user('flous_wh_company', restricted=True)
+        operator.write({'company_ids': [(4, company.id)], 'property_warehouse_id': self.wh_a.id})
+        operator.with_company(company).property_warehouse_id = warehouse
+        candidates = (self.picking_a | self.picking_b | picking).ids
+        Picking = self.env['stock.picking'].with_user(operator)
+        first = Picking.with_company(self.env.company).search([('id', 'in', candidates)])
+        second = Picking.with_company(company).search([('id', 'in', candidates)])
+        self.assertEqual(first.ids, self.picking_a.ids)
+        self.assertEqual(second.ids, picking.ids)
 
     def test_group_member_sees_only_assigned_warehouse(self):
         """A group member only sees operations of their own warehouse."""

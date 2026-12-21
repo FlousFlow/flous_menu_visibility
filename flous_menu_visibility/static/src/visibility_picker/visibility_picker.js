@@ -77,17 +77,8 @@ export class VisibilityPickerSystray extends Component {
     }
 
     getKanbanRecordInfo(card, controller = this.action.currentController) {
-        const rawId = card?.getAttribute("data-id");
-        const records = Array.isArray(controller?.model?.root?.records)
-            ? controller.model.root.records
-            : [];
-        const cardIndex = card
-            ? [...document.querySelectorAll(".o_kanban_record[data-id]")].indexOf(card)
-            : -1;
-        const record = rawId && records.length
-            ? records.find((item) => item.id === rawId) || records[cardIndex]
-            : null;
-        const recordId = Number(record?.resId || rawId);
+        const rawId = card?.getAttribute("data-res-id");
+        const recordId = Number(rawId);
         const label =
             card?.querySelector('[name="card_title"] > span')?.textContent.trim() ||
             card?.querySelector(':scope > span.fw-bold')?.textContent.trim() ||
@@ -270,24 +261,17 @@ export class VisibilityPickerSystray extends Component {
             const posRow = eventTarget.closest?.(
                 "tr.o_data_row[data-id], .o_kanban_record[data-id]"
             );
-            const rawPosId = posRow?.getAttribute("data-res-id") || posRow?.getAttribute("data-id");
-            const records = controller?.model?.root?.records;
-            const cardRecords = Array.isArray(records) ? records : [];
-            const cardIndex = posRow
-                ? [...document.querySelectorAll(".o_kanban_record[data-id]")].indexOf(posRow)
-                : -1;
-            const posRecord = rawPosId && cardRecords.length
-                ? cardRecords.find((record) => record.id === rawPosId) || cardRecords[cardIndex]
-                : null;
-            const posId = Number(posRecord?.resId || rawPosId);
+            // Odoo 20 card data-id identifies a client datapoint. The inherited
+            // card template supplies the persistent database id separately.
+            const posId = Number(posRow?.getAttribute("data-res-id"));
             if (posRow) {
                 return {
                     node: posRow,
                     type: "pos_config",
                     posConfigId: Number.isInteger(posId) && posId > 0 ? posId : false,
                     posConfigLabel:
-                        posRow.querySelector('[name="card_title"] > span')?.textContent.trim() ||
-                        posRow.textContent.trim(),
+                        posRow.querySelector('[name="card_title"] [name="name"], [name="card_title"] .fw-bold')?.textContent.trim() ||
+                        posRow.querySelector('td[name="name"], td[data-name="name"]')?.textContent.trim() || "",
                 };
             }
         }
@@ -402,9 +386,12 @@ export class VisibilityPickerSystray extends Component {
                     "pos.config",
                     [["name", "=", target.posConfigLabel]],
                     ["id"],
-                    { limit: 1 },
+                    { limit: 2 },
                 );
-                target.posConfigId = configs[0]?.id || false;
+                if (configs.length !== 1) {
+                    throw new Error(_t("The point of sale could not be uniquely identified. Use the list view to select it."));
+                }
+                target.posConfigId = configs[0].id;
             }
             if (target.type === "journal" && !target.journalId && target.journalLabel) {
                 const journals = await this.orm.searchRead(

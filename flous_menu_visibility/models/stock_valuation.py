@@ -26,7 +26,7 @@ class ProductProduct(models.Model):
             ('company_id', 'in', self.env.companies.ids),
         ])
         if user.has_group('flous_menu_visibility.group_warehouse_visibility'):
-            warehouses &= user.visible_warehouse_ids
+            warehouses &= user.visible_warehouse_ids | user.with_company(self.env.company).property_warehouse_id
         if not (all_warehouses - warehouses):
             return products
         locations = self.env['stock.location'].browse(products.env.context['location'])
