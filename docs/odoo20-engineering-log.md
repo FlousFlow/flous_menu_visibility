@@ -38,3 +38,13 @@
   the existing server-side restrictions on journals, moves, and journal items.
 - Added regression coverage for applying/reopening the selection and blocking
   non-administrators. UI and module-upgrade validation pending.
+
+## 2026-12-21 — Purchase warehouse defaults
+
+- Version 20.0.4.0.6 defaults new RFQs to the current user's company-specific
+  warehouse incoming type. Explicit selections and existing orders are retained.
+- Odoo sales already uses the salesperson's warehouse. Standard purchase
+  defaults select an incoming type by company independently of the user.
+- Added purchase_stock dependency and two regression tests. Both passed on
+  an isolated copy of aghsan_test. Upgraded the test database and verified
+  defaults for three users. Live was not upgraded.

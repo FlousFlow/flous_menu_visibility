@@ -8,6 +8,7 @@ from . import field_hide_rule
 from . import button_hide_rule
 from . import ir_ui_view
 from . import stock_warehouse
+from . import purchase_order
 from . import stock_valuation
 from . import account_payment_register
 from . import visibility_utils
