@@ -8,7 +8,7 @@
         <field name="name">Picking warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_picking"/>
         <field name="groups" eval="[(4, ref('group_warehouse_visibility'))]"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('picking_type_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]</field>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('flous_interwarehouse_transfer', '=', True), ('picking_type_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]</field>
         <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
     </record>
@@ -16,7 +16,7 @@
         <field name="name">Move warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_move"/>
         <field name="groups" eval="[(4, ref('group_warehouse_visibility'))]"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]</field>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('picking_id.flous_interwarehouse_transfer', '=', True), '|', ('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]</field>
         <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
     </record>
@@ -24,7 +24,7 @@
         <field name="name">Move line warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_move_line"/>
         <field name="groups" eval="[(4, ref('group_warehouse_visibility'))]"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]</field>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('picking_id.flous_interwarehouse_transfer', '=', True), '|', ('location_id.warehouse_id', 'in', user.visible_warehouse_ids.ids), ('location_dest_id.warehouse_id', 'in', user.visible_warehouse_ids.ids)]</field>
         <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
     </record>
@@ -48,21 +48,21 @@
     <record id="picking_direct_warehouse_visibility_rule" model="ir.rule">
         <field name="name">Picking direct warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_picking"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('picking_type_id', '=', False), '|', '&amp;', ('picking_type_id.warehouse_id.visibility_mode', '=', 'hide'), ('picking_type_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('picking_type_id.warehouse_id.visibility_mode', '=', 'show'), ('picking_type_id.warehouse_id.restricted_user_ids', 'in', user.id)]</field>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('flous_interwarehouse_transfer', '=', True), '|', ('picking_type_id', '=', False), '|', '&amp;', ('picking_type_id.warehouse_id.visibility_mode', '=', 'hide'), ('picking_type_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('picking_type_id.warehouse_id.visibility_mode', '=', 'show'), ('picking_type_id.warehouse_id.restricted_user_ids', 'in', user.id)]</field>
         <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
     </record>
     <record id="move_direct_warehouse_visibility_rule" model="ir.rule">
         <field name="name">Move direct warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_move"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['&amp;', '|', ('location_id.warehouse_id', '=', False), '|', '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'show'), ('location_id.warehouse_id.restricted_user_ids', 'in', user.id), '|', ('location_dest_id.warehouse_id', '=', False), '|', '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_dest_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'show'), ('location_dest_id.warehouse_id.restricted_user_ids', 'in', user.id)]</field>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('picking_id.flous_interwarehouse_transfer', '=', True), '&amp;', '|', ('location_id.warehouse_id', '=', False), '|', '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'show'), ('location_id.warehouse_id.restricted_user_ids', 'in', user.id), '|', ('location_dest_id.warehouse_id', '=', False), '|', '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_dest_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'show'), ('location_dest_id.warehouse_id.restricted_user_ids', 'in', user.id)]</field>
         <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
     </record>
     <record id="move_line_direct_warehouse_visibility_rule" model="ir.rule">
         <field name="name">Move line direct warehouse visibility (Flous Flow)</field>
         <field name="model_id" ref="stock.model_stock_move_line"/>
-        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['&amp;', '|', ('location_id.warehouse_id', '=', False), '|', '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'show'), ('location_id.warehouse_id.restricted_user_ids', 'in', user.id), '|', ('location_dest_id.warehouse_id', '=', False), '|', '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_dest_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'show'), ('location_dest_id.warehouse_id.restricted_user_ids', 'in', user.id)]</field>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else ['|', ('picking_id.flous_interwarehouse_transfer', '=', True), '&amp;', '|', ('location_id.warehouse_id', '=', False), '|', '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_id.warehouse_id.visibility_mode', '=', 'show'), ('location_id.warehouse_id.restricted_user_ids', 'in', user.id), '|', ('location_dest_id.warehouse_id', '=', False), '|', '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'hide'), ('location_dest_id.warehouse_id.restricted_user_ids', 'not in', user.id), '&amp;', ('location_dest_id.warehouse_id.visibility_mode', '=', 'show'), ('location_dest_id.warehouse_id.restricted_user_ids', 'in', user.id)]</field>
         <field name="perm_read" eval="True"/><field name="perm_write" eval="False"/>
         <field name="perm_create" eval="False"/><field name="perm_unlink" eval="False"/>
     </record>

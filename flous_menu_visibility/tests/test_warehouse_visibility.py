@@ -237,3 +237,33 @@ class TestWarehouseVisibility(TransactionCase):
         outsider = self._new_user('flous_wh_sync_user')
         self.wh_a.visible_user_ids = [(4, outsider.id)]
         self.assertIn(self.wh_a, outsider.visible_warehouse_ids)
+
+    def test_internal_transfer_between_visible_and_hidden_warehouses(self):
+        self.wh_b.write({'visibility_mode': 'hide', 'restricted_user_ids': [(6, 0, self.user_a.ids)]})
+        for source, destination in ((self.wh_a, self.wh_b), (self.wh_b, self.wh_a)):
+            picking = self.env['stock.picking'].create({
+                'picking_type_id': source.int_type_id.id,
+                'location_id': source.lot_stock_id.id,
+                'location_dest_id': destination.lot_stock_id.id,
+            })
+            move = self.env['stock.move'].create({
+                'name': 'Interwarehouse transfer',
+                'product_id': self.product.id, 'product_uom_qty': 1,
+                'product_uom': self.product.uom_id.id, 'picking_id': picking.id,
+                'location_id': source.lot_stock_id.id,
+                'location_dest_id': destination.lot_stock_id.id,
+            })
+            self.assertTrue(picking.flous_interwarehouse_transfer)
+            self.assertTrue(picking.with_user(self.user_a).read(['name']))
+            self.assertTrue(move.with_user(self.user_a).read(['name']))
+            line = self.env['stock.move.line'].create({
+                'move_id': move.id, 'picking_id': picking.id, 'product_id': self.product.id,
+                'product_uom_id': self.product.uom_id.id,
+                'location_id': source.lot_stock_id.id,
+                'location_dest_id': destination.lot_stock_id.id,
+            })
+            self.assertTrue(line.with_user(self.user_a).read(['product_id']))
+            self.assertTrue(source.lot_stock_id.with_user(self.user_a).read(['complete_name']))
+            self.assertTrue(destination.lot_stock_id.with_user(self.user_a).read(['complete_name']))
+        self.assertNotIn(self.wh_b, self.env['stock.warehouse'].with_user(self.user_a).search([]))
+        self.assertNotIn(self.picking_b, self._visible_pickings(self.user_a))
