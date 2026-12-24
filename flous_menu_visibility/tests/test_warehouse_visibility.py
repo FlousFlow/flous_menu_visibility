@@ -267,3 +267,27 @@ class TestWarehouseVisibility(TransactionCase):
             self.assertTrue(destination.lot_stock_id.with_user(self.user_a).read(['complete_name']))
         self.assertNotIn(self.wh_b, self.env['stock.warehouse'].with_user(self.user_a).search([]))
         self.assertNotIn(self.picking_b, self._visible_pickings(self.user_a))
+
+    def test_validate_interwarehouse_transfers_as_restricted_user(self):
+        self.wh_b.write({'visibility_mode': 'hide', 'restricted_user_ids': [(6, 0, self.user_a.ids)]})
+        for source, destination in ((self.wh_a, self.wh_b), (self.wh_b, self.wh_a)):
+            picking = self.env['stock.picking'].with_user(self.user_a).create({
+                'picking_type_id': source.int_type_id.id,
+                'location_id': source.lot_stock_id.id,
+                'location_dest_id': destination.lot_stock_id.id,
+            })
+            self.env['stock.move'].with_user(self.user_a).create({
+                'name': 'Transfer test', 'product_id': self.product.id,
+                'product_uom_qty': 1, 'product_uom': self.product.uom_id.id,
+                'picking_id': picking.id, 'location_id': source.lot_stock_id.id,
+                'location_dest_id': destination.lot_stock_id.id,
+            })
+            picking.action_confirm()
+            picking.action_assign()
+            self.assertEqual(picking.state, 'assigned')
+            picking.move_ids.quantity = 1
+            picking.button_validate()
+            self.assertEqual(picking.state, 'done')
+        self.assertNotIn(self.wh_b, self.env['stock.warehouse'].with_user(self.user_a).search([]))
+        self.assertEqual(self.env['stock.quant']._get_available_quantity(self.product, self.wh_a.lot_stock_id), 7)
+        self.assertEqual(self.env['stock.quant']._get_available_quantity(self.product, self.wh_b.lot_stock_id), 13)
